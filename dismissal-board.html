@@ -1,0 +1,754 @@
+<title>하교 전광판</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+  /* This board is a single fixed visual world (a lit departure-board panel at
+     dusk) by design brief, not a themeable UI — colors are declared once and
+     do not fork by viewer theme. */
+
+  :root {
+    /* page chrome: black ground, white ink — everywhere except the flap board */
+    --page-bg: #0a0a0a;
+    --page-ink: #f5f5f5;
+    --page-ink-dim: #a8a8a8;
+    --page-line: rgba(255, 255, 255, 0.22);
+
+    /* the flap board itself keeps its own fixed palette, unaffected by the above */
+    --panel: #141414;
+    --panel-raised: #202020;
+    --mist-300: #b0b0b0;
+    --white-ink: #f5f5f5;
+
+    --font-num: 'Space Mono', 'Courier New', monospace;
+    --font-kr: 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--page-bg);
+    color: var(--page-ink);
+    font-family: var(--font-kr);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: clamp(20px, 5vw, 56px) 16px;
+    position: relative;
+    overflow-x: hidden;
+    background: var(--page-bg);
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(20px, 4vw, 36px);
+  }
+
+  /* ---------- header ---------- */
+
+  .header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--font-num);
+    font-size: clamp(11px, 2.4vw, 13px);
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--page-ink);
+  }
+
+  .led {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--page-ink);
+    box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.35);
+    animation: pulse 2.6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .title {
+    font-family: var(--font-kr);
+    font-weight: 700;
+    font-size: clamp(22px, 5vw, 34px);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  .subtitle {
+    font-size: clamp(13px, 3vw, 15px);
+    color: var(--page-ink-dim);
+    margin: 0;
+  }
+
+  /* ---------- unit selector (inverted: white box on the black page) ---------- */
+
+  .unit-select {
+    display: flex;
+    gap: 8px;
+    background: var(--page-ink);
+    border: 1px solid var(--page-ink);
+    border-radius: 10px;
+    padding: 5px;
+  }
+
+  .unit-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #6b6b6b;
+    font-family: var(--font-kr);
+    font-weight: 600;
+    font-size: clamp(13px, 3vw, 15px);
+    padding: 8px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .unit-btn:hover { color: var(--page-bg); }
+
+  .unit-btn:focus-visible {
+    outline: 2px solid var(--page-bg);
+    outline-offset: 2px;
+  }
+
+  .unit-btn[aria-pressed="true"] {
+    background: var(--page-bg);
+    color: var(--page-ink);
+  }
+
+  /* ---------- mode toggle (Sun 17:00-21:00 only) ---------- */
+
+  .mode-toggle {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 1px solid var(--page-line);
+    color: var(--page-ink-dim);
+    font-family: var(--font-kr);
+    font-weight: 600;
+    font-size: clamp(12px, 2.8vw, 13.5px);
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .mode-toggle.visible { display: inline-flex; }
+
+  .mode-toggle:hover { border-color: var(--page-ink); color: var(--page-ink); }
+
+  .mode-toggle:focus-visible {
+    outline: 2px solid var(--page-ink);
+    outline-offset: 2px;
+  }
+
+  .mode-toggle .arrow { font-size: 0.9em; color: var(--page-ink); }
+
+  /* ---------- board housing ---------- */
+
+  .board-housing {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--panel-raised);
+    border-radius: 18px;
+    padding: clamp(18px, 4vw, 34px) clamp(12px, 4vw, 30px);
+    box-shadow:
+      0 30px 70px -30px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(18px, 4vw, 28px);
+  }
+
+  .hero-row {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+
+  .hero-flaps {
+    display: flex;
+    gap: clamp(4px, 1.2vw, 8px);
+  }
+
+  .hero-unit-label {
+    font-family: var(--font-num);
+    font-size: clamp(11px, 2.6vw, 14px);
+    letter-spacing: 0.34em;
+    color: var(--mist-300);
+    text-transform: uppercase;
+  }
+
+  .divider {
+    width: 100%;
+    max-width: 460px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  }
+
+  /* ---------- detail row ---------- */
+
+  .detail-row {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: clamp(14px, 3.4vw, 26px);
+  }
+
+  .detail-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .detail-flaps {
+    display: flex;
+    gap: 3px;
+  }
+
+  .detail-label {
+    font-size: clamp(11px, 2.6vw, 12.5px);
+    color: var(--mist-300);
+    letter-spacing: 0.06em;
+  }
+
+  /* ---------- flap cell (shared) ---------- */
+
+  .flap {
+    position: relative;
+    perspective: 260px;
+    border-radius: 6px;
+    background: var(--panel-raised);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+
+  .flap.lg { width: clamp(34px, 8vw, 60px); height: clamp(52px, 12.4vw, 92px); }
+  .flap.sm { width: clamp(24px, 6vw, 38px); height: clamp(38px, 9.2vw, 58px); }
+
+  /* center hinge line */
+  .flap::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 5;
+  }
+
+  .flap-half,
+  .flap-leaf {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background: var(--panel-raised);
+    display: flex;
+    justify-content: center;
+  }
+
+  .flap-half .g,
+  .flap-leaf .g {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-num);
+    font-weight: 700;
+    color: var(--white-ink);
+  }
+
+  .flap.lg .g { font-size: clamp(24px, 5.8vw, 44px); }
+  .flap.sm .g { font-size: clamp(16px, 4vw, 26px); }
+
+  .flap-top { top: 0; border-radius: 6px 6px 0 0; align-items: flex-end; }
+  .flap-bottom { bottom: 0; border-radius: 0 0 6px 6px; }
+
+  .flap-top .g, .flap-bottom .g { height: 200%; top: 0; }
+  .flap-bottom .g { top: -100%; }
+
+  .flap-leaf {
+    z-index: 6;
+    backface-visibility: hidden;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .flap-leaf-top {
+    top: 0;
+    border-radius: 6px 6px 0 0;
+    align-items: flex-end;
+    transform-origin: bottom center;
+    transition: transform 0.32s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  }
+
+  .flap-leaf-bottom {
+    bottom: 0;
+    border-radius: 0 0 6px 6px;
+    transform-origin: top center;
+    transition: transform 0.32s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  }
+
+  .flap-leaf-top .g { height: 200%; top: 0; }
+  .flap-leaf-bottom .g { height: 200%; top: -100%; }
+
+  .flap-sep {
+    display: flex;
+    align-items: center;
+    color: var(--white-ink);
+    font-family: var(--font-num);
+    font-weight: 700;
+  }
+  .flap.lg.flap-sep-el { background: transparent; box-shadow: none; }
+
+  /* ---------- footer ---------- */
+
+  .footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .footer-label {
+    font-size: clamp(11px, 2.6vw, 12.5px);
+    color: var(--page-ink-dim);
+    letter-spacing: 0.04em;
+  }
+
+  .footer-date {
+    font-family: var(--font-num);
+    font-size: clamp(14px, 3.4vw, 17px);
+    color: var(--page-ink);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .led { animation: none; }
+    .flap-leaf-top, .flap-leaf-bottom { transition: none; }
+  }
+</style>
+
+<div class="page">
+  <header class="header">
+    <div class="eyebrow"><span class="led"></span><span id="eyebrowText">DISMISSAL COUNTDOWN</span></div>
+    <h1 class="title" id="titleText">기숙사 하교 전광판</h1>
+    <p class="subtitle" id="subtitleText">매주 금요일 오후 3시 20분, 집으로 가는 시간까지</p>
+  </header>
+
+  <div class="unit-select" role="group" aria-label="표시 단위 선택">
+    <button class="unit-btn" data-unit="hour" type="button">시간</button>
+    <button class="unit-btn" data-unit="minute" type="button">분</button>
+    <button class="unit-btn" data-unit="second" type="button">초</button>
+  </div>
+
+  <button class="mode-toggle" id="modeToggle" type="button">
+    <span class="arrow">⇄</span><span id="modeToggleText">하교 전광판 보기</span>
+  </button>
+
+  <div class="board-housing">
+    <div class="hero-row">
+      <div class="hero-flaps" id="heroFlaps"></div>
+    </div>
+    <div class="hero-unit-label" id="heroUnitLabel"></div>
+
+    <div class="divider"></div>
+
+    <div class="detail-row">
+      <div class="detail-group">
+        <div class="detail-flaps" id="detailDay"></div>
+        <div class="detail-label">일</div>
+      </div>
+      <div class="detail-group">
+        <div class="detail-flaps" id="detailHour"></div>
+        <div class="detail-label">시간</div>
+      </div>
+      <div class="detail-group">
+        <div class="detail-flaps" id="detailMin"></div>
+        <div class="detail-label">분</div>
+      </div>
+      <div class="detail-group">
+        <div class="detail-flaps" id="detailSec"></div>
+        <div class="detail-label">초</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-label" id="footerLabel">다음 하교 예정</div>
+    <div class="footer-date" id="nextDismissal">—</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var UNITS = {
+    second: { label: "SECONDS", intDigits: 6, decDigits: 0, msDivide: 1000 },
+    minute: { label: "MINUTES", intDigits: 5, decDigits: 0, msDivide: 60000 },
+    hour:   { label: "HOURS",   intDigits: 3, decDigits: 0, msDivide: 3600000 },
+    day:    { label: "DAYS",    intDigits: 1, decDigits: 0, msDivide: 86400000 }
+  };
+
+  var currentUnit = "second";
+  var manualOverride = false; // user-toggled preview during the Sun 17:00-21:00 window
+
+  // ---------- weekly schedule ----------
+  // Mon=0 .. Sun=6 minute-of-week scale, so every boundary can be compared as one number.
+  var MIN_PER_DAY = 1440;
+  var WEEK_MIN = 7 * MIN_PER_DAY;
+  var DISMISSAL_MIN = 4 * MIN_PER_DAY + 15 * 60 + 20;   // Fri 15:20 - dorm lets out
+  var TOGGLE_OPEN_MIN = 6 * MIN_PER_DAY + 17 * 60;      // Sun 17:00 - manual preview opens
+  var RETURN_DEADLINE_MIN = 6 * MIN_PER_DAY + 21 * 60;  // Sun 21:00 - must be back at the dorm
+
+  function minutesSinceWeekStart(date) {
+    var monIdx = (date.getDay() + 6) % 7; // Mon=0 .. Sun=6
+    return monIdx * MIN_PER_DAY + date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
+  }
+
+  // ---------- target times ----------
+
+  function getNextDismissal(now) {
+    var target = new Date(now.getTime());
+    target.setHours(15, 20, 0, 0);
+    var day = now.getDay(); // 0 Sun .. 5 Fri .. 6 Sat
+    var daysUntilFriday = (5 - day + 7) % 7;
+    if (daysUntilFriday === 0 && now.getTime() >= target.getTime()) {
+      daysUntilFriday = 7;
+    }
+    target.setDate(now.getDate() + daysUntilFriday);
+    target.setHours(15, 20, 0, 0);
+    return target;
+  }
+
+  function getNextReturnDeadline(now) {
+    var target = new Date(now.getTime());
+    target.setHours(21, 0, 0, 0);
+    var day = now.getDay(); // 0 Sun .. 6 Sat
+    var daysUntilSunday = (0 - day + 7) % 7;
+    if (daysUntilSunday === 0 && now.getTime() >= target.getTime()) {
+      daysUntilSunday = 7;
+    }
+    target.setDate(now.getDate() + daysUntilSunday);
+    target.setHours(21, 0, 0, 0);
+    return target;
+  }
+
+  // Which board is showing right now: "home" = counting down to dismissal (하교),
+  // "school" = counting down to the Sunday-night return deadline (귀교).
+  function getSchedule(now) {
+    var nowMin = minutesSinceWeekStart(now);
+    var inHomePeriod = nowMin >= DISMISSAL_MIN && nowMin < RETURN_DEADLINE_MIN;
+    var canToggle = nowMin >= TOGGLE_OPEN_MIN && nowMin < RETURN_DEADLINE_MIN;
+    if (!canToggle) manualOverride = false;
+
+    var autoMode = inHomePeriod ? "school" : "home";
+    var mode = (canToggle && manualOverride) ? "home" : autoMode;
+
+    return {
+      mode: mode,
+      canToggle: canToggle,
+      target: mode === "home" ? getNextDismissal(now) : getNextReturnDeadline(now)
+    };
+  }
+
+  function formatKoreanDateTime(date) {
+    var dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+    var y = date.getFullYear();
+    var m = date.getMonth() + 1;
+    var d = date.getDate();
+    var dayName = dayNames[date.getDay()];
+    var h = date.getHours();
+    var ampm = h < 12 ? "오전" : "오후";
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    var min = String(date.getMinutes()).padStart(2, "0");
+    return y + "년 " + m + "월 " + d + "일 (" + dayName + ") " + ampm + " " + h12 + ":" + min;
+  }
+
+  function padInt(n, width) {
+    return String(Math.trunc(n)).padStart(width, "0");
+  }
+
+  function formatUnitValue(value, cfg) {
+    if (cfg.decDigits === 0) {
+      return padInt(Math.max(0, value), cfg.intDigits);
+    }
+    var fixed = Math.max(0, value).toFixed(cfg.decDigits);
+    var parts = fixed.split(".");
+    return parts[0].padStart(cfg.intDigits, "0") + "." + parts[1];
+  }
+
+  // ---------- flap cell ----------
+
+  function buildFlapCell(size, isSeparator, sepChar) {
+    var flap = document.createElement("div");
+    flap.className = "flap " + size + (isSeparator ? " flap-sep-el" : "");
+
+    if (isSeparator) {
+      var sep = document.createElement("div");
+      sep.className = "flap-sep";
+      sep.textContent = sepChar;
+      flap.appendChild(sep);
+      flap.__isSeparator = true;
+      flap.__current = sepChar;
+      return flap;
+    }
+
+    var topStatic = document.createElement("div");
+    topStatic.className = "flap-half flap-top";
+    var topStaticG = document.createElement("span");
+    topStaticG.className = "g";
+    topStatic.appendChild(topStaticG);
+
+    var bottomStatic = document.createElement("div");
+    bottomStatic.className = "flap-half flap-bottom";
+    var bottomStaticG = document.createElement("span");
+    bottomStaticG.className = "g";
+    bottomStatic.appendChild(bottomStaticG);
+
+    var topFlip = document.createElement("div");
+    topFlip.className = "flap-leaf flap-leaf-top";
+    var topFlipG = document.createElement("span");
+    topFlipG.className = "g";
+    topFlip.appendChild(topFlipG);
+
+    var bottomFlip = document.createElement("div");
+    bottomFlip.className = "flap-leaf flap-leaf-bottom";
+    var bottomFlipG = document.createElement("span");
+    bottomFlipG.className = "g";
+    bottomFlip.appendChild(bottomFlipG);
+
+    flap.appendChild(topStatic);
+    flap.appendChild(bottomStatic);
+    flap.appendChild(topFlip);
+    flap.appendChild(bottomFlip);
+
+    flap.__refs = {
+      topStaticG: topStaticG,
+      bottomStaticG: bottomStaticG,
+      topFlip: topFlip,
+      topFlipG: topFlipG,
+      bottomFlip: bottomFlip,
+      bottomFlipG: bottomFlipG
+    };
+    flap.__current = "0";
+    flap.__timer = null;
+
+    topStaticG.textContent = "0";
+    bottomStaticG.textContent = "0";
+    topFlip.style.transform = "rotateX(0deg)";
+    topFlip.style.opacity = "0";
+    bottomFlip.style.transform = "rotateX(90deg)";
+    bottomFlip.style.opacity = "0";
+
+    return flap;
+  }
+
+  function setFlapChar(flap, ch) {
+    if (flap.__isSeparator) return;
+    if (flap.__current === ch) return;
+
+    var refs = flap.__refs;
+    var oldChar = flap.__current;
+    flap.__current = ch;
+
+    refs.topFlipG.textContent = oldChar;
+    refs.bottomFlipG.textContent = ch;
+    refs.topStaticG.textContent = ch;
+    // bottomStaticG intentionally keeps oldChar until the flip lands
+
+    refs.topFlip.style.transition = "none";
+    refs.bottomFlip.style.transition = "none";
+    refs.topFlip.style.opacity = "1";
+    refs.bottomFlip.style.opacity = "1";
+    refs.topFlip.style.transform = "rotateX(0deg)";
+    refs.bottomFlip.style.transform = "rotateX(90deg)";
+
+    // force reflow so the reset above is committed before re-enabling transitions
+    void refs.topFlip.offsetHeight;
+
+    refs.topFlip.style.transition = "";
+    refs.bottomFlip.style.transition = "";
+
+    requestAnimationFrame(function () {
+      refs.topFlip.style.transform = "rotateX(-90deg)";
+      refs.bottomFlip.style.transform = "rotateX(0deg)";
+    });
+
+    clearTimeout(flap.__timer);
+    flap.__timer = setTimeout(function () {
+      refs.bottomStaticG.textContent = ch;
+      refs.topFlip.style.opacity = "0";
+      refs.bottomFlip.style.opacity = "0";
+    }, 340);
+  }
+
+  // ---------- flap boards ----------
+
+  function makeBoard(container, size) {
+    return {
+      container: container,
+      size: size,
+      cells: [],
+      spec: ""
+    };
+  }
+
+  function updateBoard(board, str) {
+    if (board.spec !== str.replace(/[0-9]/g, "0")) {
+      // structure (length / separator positions) changed — rebuild
+      board.container.innerHTML = "";
+      board.cells = [];
+      for (var i = 0; i < str.length; i++) {
+        var ch = str[i];
+        var isSep = ch !== "." && isNaN(parseInt(ch, 10));
+        var isDot = ch === ".";
+        var cell = buildFlapCell(board.size, isDot, ch);
+        board.container.appendChild(cell);
+        board.cells.push(cell);
+        if (!isDot) setFlapChar(cell, ch);
+      }
+      board.spec = str.replace(/[0-9]/g, "0");
+      return;
+    }
+    for (var j = 0; j < str.length; j++) {
+      var c = str[j];
+      if (c === ".") continue;
+      setFlapChar(board.cells[j], c);
+    }
+  }
+
+  var heroBoard = makeBoard(document.getElementById("heroFlaps"), "lg");
+  var dayBoard = makeBoard(document.getElementById("detailDay"), "sm");
+  var hourBoard = makeBoard(document.getElementById("detailHour"), "sm");
+  var minBoard = makeBoard(document.getElementById("detailMin"), "sm");
+  var secBoard = makeBoard(document.getElementById("detailSec"), "sm");
+
+  var heroUnitLabelEl = document.getElementById("heroUnitLabel");
+  var nextDismissalEl = document.getElementById("nextDismissal");
+  var eyebrowTextEl = document.getElementById("eyebrowText");
+  var titleTextEl = document.getElementById("titleText");
+  var subtitleTextEl = document.getElementById("subtitleText");
+  var footerLabelEl = document.getElementById("footerLabel");
+  var modeToggleEl = document.getElementById("modeToggle");
+  var modeToggleTextEl = document.getElementById("modeToggleText");
+  var unitButtons = Array.prototype.slice.call(document.querySelectorAll(".unit-btn"));
+
+  var MODE_COPY = {
+    home: {
+      eyebrow: "DISMISSAL COUNTDOWN",
+      title: "기숙사 하교 전광판",
+      subtitle: "매주 금요일 오후 3시 20분, 집으로 가는 시간까지",
+      footerLabel: "다음 하교 예정"
+    },
+    school: {
+      eyebrow: "RETURN COUNTDOWN",
+      title: "기숙사 귀교 전광판",
+      subtitle: "매주 일요일 오후 9시, 다시 기숙사로 돌아가는 시간까지",
+      footerLabel: "다음 귀교 마감"
+    }
+  };
+
+  function tick() {
+    var now = new Date();
+    var schedule = getSchedule(now);
+    var target = schedule.target;
+    var diffMs = Math.max(0, target.getTime() - now.getTime());
+
+    var copy = MODE_COPY[schedule.mode];
+    eyebrowTextEl.textContent = copy.eyebrow;
+    titleTextEl.textContent = copy.title;
+    subtitleTextEl.textContent = copy.subtitle;
+    footerLabelEl.textContent = copy.footerLabel;
+
+    if (schedule.canToggle) {
+      modeToggleEl.classList.add("visible");
+      modeToggleTextEl.textContent = manualOverride
+        ? "귀교 전광판으로 돌아가기"
+        : "하교 전광판 미리보기";
+    } else {
+      modeToggleEl.classList.remove("visible");
+    }
+
+    var cfg = UNITS[currentUnit];
+    var heroValue = diffMs / cfg.msDivide;
+    updateBoard(heroBoard, formatUnitValue(heroValue, cfg));
+    heroUnitLabelEl.textContent = cfg.label;
+
+    var totalSeconds = Math.floor(diffMs / 1000);
+    var d = Math.floor(totalSeconds / 86400);
+    var h = Math.floor((totalSeconds % 86400) / 3600);
+    var m = Math.floor((totalSeconds % 3600) / 60);
+    var s = totalSeconds % 60;
+
+    updateBoard(dayBoard, padInt(d, 1));
+    updateBoard(hourBoard, padInt(h, 2));
+    updateBoard(minBoard, padInt(m, 2));
+    updateBoard(secBoard, padInt(s, 2));
+
+    nextDismissalEl.textContent = formatKoreanDateTime(target);
+  }
+
+  unitButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      currentUnit = btn.dataset.unit;
+      unitButtons.forEach(function (b) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      tick();
+    });
+  });
+
+  modeToggleEl.addEventListener("click", function () {
+    manualOverride = !manualOverride;
+    tick();
+  });
+
+  var initialBtn = document.querySelector('.unit-btn[data-unit="' + currentUnit + '"]');
+  unitButtons.forEach(function (b) {
+    b.setAttribute("aria-pressed", b === initialBtn ? "true" : "false");
+  });
+
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>

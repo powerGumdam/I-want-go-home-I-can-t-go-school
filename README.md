@@ -1,1 +1,1 @@
-# I-want-go-home-I-can-t-go-school
+#I WANT GO HOME I CAN'T GO SCHOOL
